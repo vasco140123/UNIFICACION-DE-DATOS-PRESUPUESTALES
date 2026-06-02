@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diagrama - Reportes Presupuestales</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; margin: 24px; }
+    h1 { color: #0A3D62 }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px }
+    .card { border: 1px solid #e6e6e6; padding: 12px; border-radius: 8px; background: #fafafa }
+    img { max-width:100%; height:auto; border-radius: 4px }
+    .meta { font-size: 13px; color: #333 }
+    .hint { color: #666; font-size: 13px }
+  </style>
+</head>
+<body>
+  <h1>Visualización: Diagramas y Gráficos</h1>
+  <p class="hint">Use el script <code>scripts/generate_diagrams.py</code> para regenerar los gráficos. Si tiene <code>PlantUML</code> o <code>Graphviz</code>, la conversión automática a PNG/SVG se intentará.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Arquitectura (High level)</h2>
+      <div class="meta">Archivo: <code>Figura 01 - Arquitectura - Reportes Presupuestales (MPP18 y ADM16).png</code></div>
+      <img src="../Figura 01 - Arquitectura - Reportes Presupuestales (MPP18 y ADM16).png" alt="architecture"/>
+      <p class="meta">También disponible: <code>architecture.puml</code> en el repo (edite para personalizar)</p>
+    </div>
+
+    <div class="card">
+      <h2>Diagrama de Flujo Comparativo</h2>
+      <div class="meta">Archivo: <code>Figura 02 - Diagrama de flujo comparativo - Antes vs Despues.png</code></div>
+      <img src="../Figura 02 - Diagrama de flujo comparativo - Antes vs Despues.png" alt="comparativo"/>
+      <p class="meta">Usa <code>generar_diagrama_flujo.py</code> para regenerar.</p>
+    </div>
+
+    <div class="card">
+      <h2>Diagrama de Flujo Detallado</h2>
+      <div class="meta">Archivo: <code>Figura 03 - Diagrama de flujo detallado - ETL y validaciones.png</code></div>
+      <img src="../Figura 03 - Diagrama de flujo detallado - ETL y validaciones.png" alt="detallado"/>
+      <p class="meta">Fuente: <code>generar_diagrama_flujo_detallado.py</code></p>
+    </div>
+
+    <div class="card">
+      <h2>Gráfico: Certificado vs Ejecución</h2>
+      <div class="meta">Archivo: <code>diagrams/charts/Figura 06 - Comparacion Certificado vs Ejecucion por Fuente.png</code></div>
+      <img src="./charts/Figura 06 - Comparacion Certificado vs Ejecucion por Fuente.png" alt="cert_vs_ejecucion"/>
+      <p class="meta">Generado con: <code>scripts/generate_diagrams.py</code></p>
+    </div>
+
+    <div class="card">
+      <h2>Sequence / ETL Templates</h2>
+      <div class="meta">Archivos: <code>diagrams/sequence_generate_report.puml</code> y <code>diagrams/diagrama_etl.dot</code></div>
+      <p class="meta">Links:</p>
+      <ul>
+        <li><a href="./sequence_generate_report.puml">sequence_generate_report.puml</a></li>
+        <li><a href="./diagrama_etl.dot">diagrama_etl.dot</a></li>
+      </ul>
+      <p class="hint">Para ver .puml o .dot como imagen, instale PlantUML/Graphviz o use una extensión de VS Code.</p>
+    </div>
+
+    <div class="card">
+      <h2>Funciones - Módulos (ETL / GUI / PDF / Helpers)</h2>
+      <div class="meta">Archivos: <code>diagrams/functions_etl.puml</code>, <code>diagrams/functions_pdf.puml</code>, <code>diagrams/functions_gui.puml</code>, <code>diagrams/functions_helpers.puml</code>, <code>diagrams/function_calls.dot</code></div>
+      <ul>
+        <li><a href="./functions_etl.puml">functions_etl.puml</a></li>
+        <li><a href="./functions_pdf.puml">functions_pdf.puml</a></li>
+        <li><a href="./functions_gui.puml">functions_gui.puml</a></li>
+        <li><a href="./functions_helpers.puml">functions_helpers.puml</a></li>
+        <li><a href="./function_calls.dot">function_calls.dot</a></li>
+      </ul>
+      <p class="hint">Ver los archivos `.puml` en VS Code o convertir a PNG con PlantUML.</p>
+    </div>
+
+    <div class="card">
+      <h2>Report Design (Word/HTML)</h2>
+      <div class="meta">
+        <a href="../DISEÑO_REPORTE_PDF.docx">DISEÑO_REPORTE_PDF.docx</a> /
+        <a href="../DISEÑO_REPORTE_PDF_INTERACTIVO.html">DISEÑO_REPORTE_PDF_INTERACTIVO.html</a>
+      </div>
+          <li><a href="./functions_etl.puml">functions_etl.puml</a> - <a href="./Figura 08 - Funciones - ETL.png">Ver como imagen</a></li>
+          <li><a href="./functions_pdf.puml">functions_pdf.puml</a> - <a href="./Figura 09 - Funciones - Generacion de PDF.png">Ver como imagen</a></li>
+          <li><a href="./functions_gui.puml">functions_gui.puml</a> - <a href="./Figura 10 - Funciones - GUI (PySide6).png">Ver como imagen</a></li>
+          <li><a href="./functions_helpers.puml">functions_helpers.puml</a> - <a href="./Figura 11 - Funciones - Utilitarios y Normalizacion.png">Ver como imagen</a></li>
+
+  <hr/>
+  <p class="hint">¿Quieres que convierta automáticamente <code>.puml</code> y <code>.dot</code> a PNG/SVG mientras genero la galería? Indica "Sí" y lo implemento (requiere Java/PlantUML y Graphviz instalados).</p>
+</body>
+</html>

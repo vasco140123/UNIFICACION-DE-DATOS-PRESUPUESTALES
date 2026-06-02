@@ -1,0 +1,14 @@
+@startuml
+title GUI - Funciones (PySide6)
+package "Interfaz (GUI)" {
+  [seleccionar_archivos()] as sel_files
+  [actualizar_preview(df)] as preview
+  [aplicar_filtros(y, certificados)] as apply_filters_gui
+  [on_generate_click()] as on_generate
+  [on_export_excel()] as on_export
+}
+sel_files -down-> preview
+on_generate -down-> apply_filters_gui
+on_generate -down-> sel_files
+on_generate -down-> on_export
+@enduml

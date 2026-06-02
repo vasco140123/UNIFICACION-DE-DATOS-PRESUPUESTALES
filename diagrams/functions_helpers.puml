@@ -1,0 +1,11 @@
+@startuml
+title Utilitarios / Helpers (Funciones)
+package "Utilities" {
+  [normalize_str(x)] as normalize
+  [sort_key_numeric(value)] as sort_key
+  [to_numeric_safe(obj)] as to_numeric_safe
+  [coalesce_duplicate_columns(df)] as coalesce
+}
+sort_key -down-> normalize
+coalesce -down-> to_numeric_safe
+@enduml

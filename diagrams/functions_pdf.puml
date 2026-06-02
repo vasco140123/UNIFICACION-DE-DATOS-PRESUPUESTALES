@@ -1,0 +1,13 @@
+@startuml
+title Módulo de Salida - PDF (Funciones)
+package "Módulo PDF" {
+  [generar_pdf(mpp18, adm16, filtros, output_path)] as gen_pdf
+  [format_money(v)] as fmt_money
+  [table_styles/styles] as styles
+  [calculo_saldos(df)] as calc_saldos
+  [agrupar_por_fuente(df, fuente_col)] as agrupar_fuente
+}
+gen_pdf -down-> fmt_money
+gen_pdf -down-> calc_saldos
+gen_pdf -down-> agrupar_fuente
+@enduml

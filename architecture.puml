@@ -1,0 +1,50 @@
+@startuml
+title Arquitectura - Reportes Presupuestales (MPP18 + ADM16)
+
+skinparam componentStyle rectangle
+
+package "Entradas (Excel)" {
+  component "MPP18.xlsx" as MPP
+  component "ADM16.xlsx" as ADM
+}
+
+package "Interfaz (GUI) - PySide6" {
+  component "FileField / Botones" as GUI
+}
+
+package "Módulo ETL" {
+  component "read_inputs()\ncoalesce_duplicate_columns()\napply_filters()\nconstruir_df_unificado()" as ETL
+}
+
+component "Base Unificada\n(In-memory DataFrame)" as DF
+
+package "Módulos de Salida" {
+  component "ReportLab -> PDF (generar_pdf)" as PDF
+  component "pandas.ExcelWriter -> Excel (.xlsx)" as XLSX
+}
+
+'Dependencias externas'
+note bottom of GUI
+- PySide6 (UI)
+end note
+note bottom of ETL
+- pandas (ETL)
+- openpyxl (Excel engine)
+end note
+note bottom of PDF
+- reportlab (PDF)
+end note
+
+MPP -down-> GUI : selecciona archivo
+ADM -down-> GUI : selecciona archivo
+GUI -right-> ETL : on_generate / on_export_excel (trigger)
+ETL --> DF : Unifica, transforma y construye registros (detalle)
+DF --> PDF : generar_pdf(df) -> Reporte PDF (landscape)
+DF --> XLSX : to_excel(writer) -> "Detalle" + "Totales"
+
+'Show flow of actions'
+GUI ..> DF : preview (head)
+ETL ..> MPP : lee MPP18
+ETL ..> ADM : lee ADM16
+
+@enduml

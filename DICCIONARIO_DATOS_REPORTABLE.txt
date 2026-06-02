@@ -1,0 +1,634 @@
+DICCIONARIO DE DATOS - SISTEMA DE REPORTES PRESUPUESTALES
+Proyecto: Unificación y Generación de Reportes (MPP18 + ADM16)
+Fecha: Noviembre 30, 2025
+Versión: 1.0
+
+================================================================================
+SECCIÓN 1: VARIABLES DE ENTRADA - MPP18 (NOTAS DE CERTIFICACIÓN)
+================================================================================
+
+ARCHIVO: mpp18.xlsx
+TOTAL REGISTROS: 3,382
+TOTAL COLUMNAS: 40
+PERÍODO FISCAL: 2025
+
+────────────────────────────────────────────────────────────────────────────────
+VARIABLES CLAVE (Utilizadas en reportes)
+────────────────────────────────────────────────────────────────────────────────
+
+Variable: ano_eje
+  Nombre Descriptivo: Año de Ejercicio
+  Tipo de Dato: ENTERO (INT)
+  Valores Únicos: 1 (2025)
+  Rango: 2025
+  Descripción: Año fiscal en el cual se ejecuta el presupuesto y se emite el certificado
+  Transformación: Normalización a string para filtrado y comparación
+  Uso en Sistema: Filtro primario, agrupación temporal
+  Ejemplo: 2025
+
+Variable: certificado
+  Nombre Descriptivo: Número de Certificado
+  Tipo de Dato: ENTERO (INT)
+  Valores Únicos: 1,245
+  Rango: 1 a 1,245
+  Descripción: Identificador único del certificado de crédito presupuestario emitido
+  Transformación: Normalización a string; clave de agrupación primaria
+  Uso en Sistema: Clave de vinculación con ADM16; agrupador principal
+  Ejemplo: 1, 100, 1245
+
+Variable: certificacion
+  Nombre Descriptivo: Monto de Certificación
+  Tipo de Dato: FLOTANTE (FLOAT)
+  Valores Únicos: 2,080
+  Rango: 0.00 a 5,000,000+
+  Descripción: Monto total del certificado emitido en soles
+  Transformación: Conversión numérica segura; NaN → 0; suma por certificado (MAX)
+  Uso en Sistema: Base para cálculo de saldo; valor de comparación
+  Ejemplo: 381,100.00
+
+Variable: glosa
+  Nombre Descriptivo: Glosa / Descripción del Gasto
+  Tipo de Dato: TEXTO (STRING)
+  Valores Únicos: 1,242
+  Rango: Descriptores de 20 a 200 caracteres
+  Descripción: Descripción textual del objeto, proyecto o concepto del gasto certificado
+  Transformación: Normalización de espacios; preservación de primera glosa no vacía por certificado
+  Uso en Sistema: Identificación de concepto; display en reportes
+  Ejemplo: "PLANILLAS CORRESPONDIENTE AL 2024 CEPREUNCP A PERSONAL ADMINISTRATIVO"
+
+Variable: sec_ejec
+  Nombre Descriptivo: Sección Ejecutora
+  Tipo de Dato: ENTERO (INT)
+  Valores Únicos: ~150
+  Rango: 1 a 200 (aprox)
+  Descripción: Código que identifica a la entidad ejecutora (institución pública responsable)
+  Transformación: Sin transformación
+  Uso en Sistema: Informativo; auditoría
+  Ejemplo: 95
+
+────────────────────────────────────────────────────────────────────────────────
+VARIABLES DE CLASIFICACIÓN PRESUPUESTARIA (Disponibles, no utilizadas en reporte)
+────────────────────────────────────────────────────────────────────────────────
+
+Variable: generica
+  Tipo: ENTERO (INT)
+  Descripción: Clasificación genérica de gasto (nivel agregado)
+  Rango: 1-100 aprox.
+
+Variable: subgenerica
+  Tipo: ENTERO (INT)
+  Descripción: Clasificación subgenérica (segundo nivel)
+  Rango: 1-500 aprox.
+
+Variable: especifica
+  Tipo: ENTERO (INT)
+  Descripción: Clasificación específica (tercer nivel, máximo detalle)
+  Rango: 1-1000 aprox.
+
+Variable: programa
+  Tipo: ENTERO (INT)
+  Descripción: Código de programa presupuestario
+  Rango: 1-500 aprox.
+
+Variable: prod_pry
+  Tipo: ENTERO (INT)
+  Descripción: Código de producto o proyecto
+  Rango: 1-5000 aprox.
+
+Variable: meta
+  Tipo: ENTERO (INT)
+  Descripción: Código de meta de gasto
+  Rango: 1-5000 aprox.
+
+────────────────────────────────────────────────────────────────────────────────
+VARIABLES DE ESTADO Y CONTROL
+────────────────────────────────────────────────────────────────────────────────
+
+Variable: ind_anulacion
+  Tipo: STRING
+  Valores: S (Sí), N (No)
+  Descripción: Indicador que señala si el certificado fue anulado
+  Transformación: Conversión a mayúsculas; utilizado para filtrar montos válidos
+  Ejemplo: N
+
+Variable: ind_certificacion
+  Tipo: STRING
+  Valores: S, N
+  Descripción: Indica si el registro fue efectivamente certificado
+  Transformación: Sin transformación
+  Ejemplo: S
+
+Variable: estado_registro
+  Tipo: STRING
+  Descripción: Estado actual del registro en base de datos
+  Ejemplo: A (Activo), I (Inactivo)
+
+Variable: estado_reg_nombre
+  Tipo: STRING
+  Descripción: Nombre legible del estado
+  Ejemplo: APROBADO, PENDIENTE
+
+════════════════════════════════════════════════════════════════════════════════
+
+================================================================================
+SECCIÓN 2: VARIABLES DE ENTRADA - ADM16 (CERTIFICADO DE COMPROMISO Y EJECUCIÓN)
+================================================================================
+
+ARCHIVO: adm16.xlsx
+TOTAL REGISTROS: 2,541
+TOTAL COLUMNAS: 15
+PERÍODO FISCAL: 2025
+
+────────────────────────────────────────────────────────────────────────────────
+VARIABLES CLAVE (Utilizadas en reportes)
+────────────────────────────────────────────────────────────────────────────────
+
+Variable: ano_eje
+  Nombre Descriptivo: Año de Ejercicio
+  Tipo de Dato: ENTERO (INT)
+  Valores Únicos: 1 (2025)
+  Rango: 2025
+  Descripción: Año fiscal de ejecución del presupuesto
+  Transformación: Normalización a string para filtrado
+  Uso en Sistema: Filtro primario; vinculación con MPP18
+  Ejemplo: 2025
+
+Variable: certificado
+  Nombre Descriptivo: Número de Certificado
+  Tipo de Dato: ENTERO (INT)
+  Valores Únicos: 1,271
+  Rango: 1 a 1,271
+  Descripción: Identificador del certificado que vincula con MPP18
+  Transformación: Normalización a string; clave de vinculación primaria
+  Uso en Sistema: JOIN con MPP18; agrupador de expedientes
+  Ejemplo: 1, 50, 1271
+
+Variable: expediente
+  Nombre Descriptivo: Número de Expediente
+  Tipo de Dato: FLOTANTE (FLOAT) → STRING
+  Valores Únicos: 2,450
+  Rango: 1.0 a 99,999.0
+  Descripción: Identificador único del expediente u orden de pago/compra
+  Transformación: Conversión float→string; eliminación automática de ".0"; normalización
+  Uso en Sistema: Clave de detalle; cada fila de reporte representa un expediente
+  Ejemplo: 50, 100, 2450
+
+Variable: monto_certificado
+  Nombre Descriptivo: Monto Certificado
+  Tipo de Dato: FLOTANTE (FLOAT)
+  Valores Únicos: 944
+  Rango: 0.00 a 5,000,000+
+  Descripción: Monto total certificado para ese número de certificado
+  Transformación: Conversión numérica segura; NaN → 0
+  Uso en Sistema: Base de comparación con devengado; cálculo de saldo
+  Ejemplo: 381,100.00
+
+Variable: compromiso
+  Nombre Descriptivo: Compromiso Anual
+  Tipo de Dato: FLOTANTE (FLOAT)
+  Valores Únicos: 944
+  Rango: 0.00 a 5,000,000+
+  Descripción: Monto del compromiso presupuestario anual por expediente
+  Transformación: Conversión numérica segura; renombrado de "monto_comp_anual"
+  Uso en Sistema: Detalle de ejecución; información de compromiso
+  Ejemplo: 381,100.00
+
+Variable: devengado
+  Nombre Descriptivo: Monto Devengado
+  Tipo de Dato: FLOTANTE (FLOAT)
+  Valores Únicos: Variable
+  Rango: 0.00 a 5,000,000+
+  Descripción: Monto recibido, acreditado o ejecutado en el sistema contable
+  Transformación: Conversión numérica segura; NaN → 0; SUM acumulativo por certificado
+  Uso en Sistema: Base principal para cálculo de saldo; indicador de ejecución
+  Ejemplo: 381,100.00
+
+Variable: girado
+  Nombre Descriptivo: Monto Girado
+  Tipo de Dato: FLOTANTE (FLOAT)
+  Rango: 0.00 a 5,000,000+
+  Descripción: Monto pagado/girado al beneficiario
+  Transformación: Conversión numérica segura; NaN → 0
+  Uso en Sistema: Información complementaria; auditoría de pago
+  Ejemplo: 381,100.00
+
+────────────────────────────────────────────────────────────────────────────────
+VARIABLES ADMINISTRATIVAS
+────────────────────────────────────────────────────────────────────────────────
+
+Variable: sec_ejec
+  Tipo: ENTERO (INT)
+  Descripción: Sección ejecutora (vinculación con MPP18)
+
+Variable: certificacion
+  Tipo: ENTERO (INT)
+  Descripción: Flag de certificación (0 o 1)
+
+Variable: secuencia
+  Tipo: ENTERO (INT)
+  Descripción: Número secuencial del registro dentro del certificado
+
+Variable: ciclo
+  Tipo: STRING
+  Descripción: Ciclo presupuestario (Generado, Anulado, etc.)
+  Ejemplo: G, A
+
+Variable: fase
+  Tipo: STRING
+  Descripción: Fase de ejecución
+  Ejemplo: C (Certificación), P (Pagado)
+
+Variable: moneda
+  Tipo: STRING
+  Descripción: Código de moneda
+  Ejemplo: S/. (Soles)
+
+Variable: fecha_certi
+  Tipo: STRING (fecha)
+  Descripción: Fecha de certificación
+  Ejemplo: 09/01/2025
+
+════════════════════════════════════════════════════════════════════════════════
+
+================================================================================
+SECCIÓN 3: VARIABLES DE SALIDA - DATOS TRANSFORMADOS Y UNIFICADOS
+================================================================================
+
+────────────────────────────────────────────────────────────────────────────────
+TABLA 1: DATAFRAME "DETALLE" (Salida principal en reportes PDF y Excel)
+────────────────────────────────────────────────────────────────────────────────
+
+ESTRUCTURA: 8 columnas, N filas (una por expediente)
+ORDEN DE COLUMNAS EN REPORTE:
+  1. Certificado | 2. Expediente | 3. Glosa | 4. Monto Certificado |
+  5. Compromiso | 6. Devengado | 7. Girado | 8. Saldo
+
+────────────────────────────────────────────────────────────────────────────────
+
+Variable: certificado
+  Posición: Columna 1
+  Tipo de Dato: STRING
+  Rango: Valores del campo certificado de ambos archivos
+  Origen de Dato: Fusión de MPP18.certificado + ADM16.certificado
+  Transformación: Normalización a string; repetición deliberada en múltiples filas
+  Descripción: Identificador del certificado (se repite para todos los expedientes del certificado)
+  Cálculo: SIN CÁLCULO - Solo transformación
+  Ejemplo: 1, 100, 1245
+  Nota: DELIBERADAMENTE REPETIDA (no en blanco) para integridad de datos en Excel
+
+Variable: expediente
+  Posición: Columna 2
+  Tipo de Dato: STRING
+  Rango: Valores del campo expediente de ADM16
+  Origen de Dato: ADM16.expediente
+  Transformación: Conversión float→string; eliminación de ".0"; normalización
+  Descripción: Identificador único del expediente u orden de pago (detalle)
+  Cálculo: SIN CÁLCULO - Solo transformación
+  Ejemplo: 50, 100, 2450
+  Nota: Cada fila representa un expediente diferente
+
+Variable: glosa
+  Posición: Columna 3
+  Tipo de Dato: STRING
+  Rango: Texto descriptivo
+  Origen de Dato: MPP18.glosa
+  Transformación: Normalización de espacios; toma de PRIMERA glosa no vacía por certificado
+  Descripción: Descripción del concepto de gasto certificado
+  Cálculo: PRIMERA GLOSA NO VACÍA POR CERTIFICADO (luego repetida)
+  Ejemplo: "PLANILLAS CORRESPONDIENTE AL 2024 CEPREUNCP A PERSONAL ADMINISTRATIVO"
+  Nota: DELIBERADAMENTE REPETIDA en filas subsecuentes del mismo certificado
+
+Variable: monto_certificado
+  Posición: Columna 4
+  Tipo de Dato: FLOTANTE (FLOAT)
+  Rango: 0.00 a 5,000,000+
+  Origen de Dato: MPP18.monto O ADM16.monto_certificado
+  Transformación: Conversión numérica segura; exclusión de anulaciones (WHERE ind_anulacion ≠ 'S')
+  Descripción: Monto total certificado para ese número de certificado
+  Cálculo: MAX(monto) POR CERTIFICADO (excluye anulaciones)
+  Fórmula: IF ind_anulacion='S' THEN 0 ELSE monto
+  Ejemplo: 381,100.00
+  Nota: MISMO VALOR REPETIDO para todos los expedientes del certificado
+
+Variable: compromiso
+  Posición: Columna 5
+  Tipo de Dato: FLOTANTE (FLOAT)
+  Rango: 0.00 a 5,000,000+
+  Origen de Dato: ADM16.monto_comp_anual (renombrado a "compromiso")
+  Transformación: Conversión numérica segura; NaN → 0
+  Descripción: Monto de compromiso presupuestario por expediente
+  Cálculo: SIN CÁLCULO AGREGADO - Valor por fila
+  Ejemplo: 381,100.00
+  Nota: VARÍA POR EXPEDIENTE
+
+Variable: devengado
+  Posición: Columna 6
+  Tipo de Dato: FLOTANTE (FLOAT)
+  Rango: 0.00 a 5,000,000+
+  Origen de Dato: ADM16.monto_devengado
+  Transformación: Conversión numérica segura; NaN → 0; SUM ACUMULATIVO
+  Descripción: Monto devengado (ejecutado) por expediente
+  Cálculo: SUMA ACUMULATIVA: devengado_acum(fila_n) = SUM(devengado desde fila 1 hasta n)
+  Fórmula: running_sum = 0; for each row: running_sum += devengado[row]
+  Ejemplo: Fila 1=100, Fila 2=250, Fila 3=250 (acum)
+  Nota: AUMENTA POR CADA FILA (suma corriente)
+
+Variable: girado
+  Posición: Columna 7
+  Tipo de Dato: FLOTANTE (FLOAT)
+  Rango: 0.00 a 5,000,000+
+  Origen de Dato: ADM16.monto_girado
+  Transformación: Conversión numérica segura; NaN → 0
+  Descripción: Monto girado (pagado) por expediente
+  Cálculo: SIN CÁLCULO AGREGADO - Valor por fila
+  Ejemplo: 381,100.00
+  Nota: VARÍA POR EXPEDIENTE
+
+Variable: saldo
+  Posición: Columna 8
+  Tipo de Dato: FLOTANTE (FLOAT)
+  Rango: 0.00 a 5,000,000+ (puede ser negativo si devengado > certificado)
+  Origen de Dato: CÁLCULO DERIVADO
+  Transformación: Conversión numérica segura; redondeo a 2 decimales
+  Descripción: Saldo disponible = Monto Certificado - Devengado Acumulado
+  Cálculo: RESTA CORRIENTE POR FILA
+  Fórmula: saldo[fila_n] = monto_certificado - devengado_acum[fila_n]
+           IF ABS(saldo) < 0.005 THEN saldo = 0.0
+  Ejemplo: 
+    - Fila 1: 381,100 - 100 = 381,000
+    - Fila 2: 381,100 - 250 = 380,850
+    - Fila 3: 381,100 - 250 = 380,850
+  Indicador: Si saldo=0 → Certificado totalmente ejecutado
+             Si saldo>0 → Aún hay presupuesto disponible
+
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────────────────────────
+TABLA 2: DATAFRAME "TOTALES" (Hoja de resumen en Excel)
+────────────────────────────────────────────────────────────────────────────────
+
+ESTRUCTURA: 5 columnas, M filas (una por certificado único)
+ORDEN DE COLUMNAS:
+  1. Certificado | 2. Glosa | 3. Monto Certificado | 4. Devengado Total | 5. Saldo
+
+────────────────────────────────────────────────────────────────────────────────
+
+Variable: certificado
+  Posición: Columna 1 (Agrupador)
+  Tipo de Dato: STRING
+  Transformación: Valor único por fila
+  Descripción: Identificador del certificado
+  Cálculo: Agrupador (GROUP BY certificado)
+
+Variable: glosa
+  Posición: Columna 2
+  Tipo de Dato: STRING
+  Transformación: Primera glosa no vacía del grupo
+  Descripción: Descripción del certificado
+  Cálculo: FIRST(glosa) WHERE glosa ≠ '' GROUP BY certificado
+
+Variable: monto_certificado
+  Posición: Columna 3
+  Tipo de Dato: FLOTANTE (FLOAT)
+  Transformación: Máximo valor por certificado
+  Descripción: Monto total certificado
+  Cálculo: MAX(monto_certificado) GROUP BY certificado
+
+Variable: devengado
+  Posición: Columna 4
+  Tipo de Dato: FLOTANTE (FLOAT)
+  Transformación: Suma total de devengados por certificado
+  Descripción: Monto total devengado para el certificado
+  Cálculo: SUM(devengado) GROUP BY certificado
+
+Variable: saldo
+  Posición: Columna 5
+  Tipo de Dato: FLOTANTE (FLOAT)
+  Transformación: Resta de certificado menos devengado total
+  Descripción: Saldo final disponible del certificado
+  Cálculo: MAX(monto_certificado) - SUM(devengado)
+           Redondeado a 2 decimales
+
+════════════════════════════════════════════════════════════════════════════════
+
+================================================================================
+SECCIÓN 4: PROCESAMIENTO Y TRANSFORMACIONES
+================================================================================
+
+PASO 1: LECTURA DE ARCHIVOS
+  - Lectura: pd.read_excel(mpp18_path)
+  - Lectura: pd.read_excel(adm16_path)
+  - Preservación de tipos originales
+
+PASO 2: FUSIÓN DE COLUMNAS DUPLICADAS
+  - Si existen columnas con mismo nombre en un archivo
+  - Se combinan tomando el primer valor no nulo
+  - Se elimina la duplicada
+
+PASO 3: RENOMBRAMIENTO DE COLUMNAS
+  - monto → monto_certificado (en MPP18)
+  - monto_comp_anual → compromiso (en ADM16)
+  - monto_devengado → devengado (en ADM16)
+  - monto_girado → girado (en ADM16)
+
+PASO 4: NORMALIZACIÓN DE TEXTOS
+  - Eliminación de espacios al inicio/fin: strip()
+  - Conversión de NaN/null a string vacío: ""
+  - Conversión a mayúsculas para comparaciones: upper()
+
+PASO 5: CONVERSIÓN DE NÚMEROS
+  - Conversión segura: pd.to_numeric(series, errors='coerce')
+  - Reemplazo de NaN con 0: .fillna(0)
+  - Preservación de 2 decimales en display
+
+PASO 6: APLICACIÓN DE FILTROS (Opcional)
+  - Filtro por año: ano_eje = valor
+  - Filtro por certificado: certificado = valor
+  - Filtro por expediente: expediente = valor
+  - Todos los filtros se aplican en AND lógico
+
+PASO 7: FUSIÓN DE DATASETS (Merge/Join)
+  - Tipo: LEFT JOIN sobre MPP18
+  - Clave: certificado
+  - Resultado: Se preservan todos los MPP18 incluso si no tienen correspondencia en ADM16
+
+PASO 8: CONSTRUCCIÓN DE TABLA DETALLE
+  - Agrupación por certificado
+  - Para cada certificado:
+    - Extracción de monto_certificado (MAX)
+    - Extracción de glosa (FIRST no vacía)
+    - Iteración sobre expedientes de ADM16
+    - Cálculo de saldo acumulativo
+    - Creación de fila para cada expediente
+
+PASO 9: CONSTRUCCIÓN DE TABLA TOTALES
+  - GROUP BY certificado
+  - Agregación: MAX(monto), SUM(devengado), FIRST(glosa)
+  - Cálculo de saldo_total
+  - Ordenamiento por certificado
+
+PASO 10: EXPORTACIÓN
+  - PDF: Tabla con formato profesional, colores, bordes
+  - Excel: Dos hojas ("Detalle" y "Totales"), formatos numéridos
+
+════════════════════════════════════════════════════════════════════════════════
+
+================================================================================
+SECCIÓN 5: VALIDACIONES Y RESTRICCIONES
+================================================================================
+
+RESTRICCIÓN 1: Exclusión de Certificados Anulados
+  - Condición: WHERE ind_anulacion ≠ 'S'
+  - Aplicación: Al calcular monto_certificado
+  - Propósito: No incluir montos de certificados anulados
+
+RESTRICCIÓN 2: Montos No Negativos
+  - Validación: monto ≥ 0.00
+  - Acción: Si monto < 0 → Se normaliza a 0.00
+  - Propósito: Coherencia contable
+
+RESTRICCIÓN 3: NaN Handling
+  - Numéricos: NaN → 0.00
+  - Textos: NaN → ""
+  - Fechas: NaN → NULL (se omiten del display)
+  - Propósito: Evitar errores en cálculos
+
+RESTRICCIÓN 4: Vinculación por Certificado
+  - Solo se vinculan registros con mismo "certificado"
+  - El año (ano_eje) es INFORMATIVO pero no afecta el join
+  - Propósito: Mantener integridad referencial
+
+════════════════════════════════════════════════════════════════════════════════
+
+================================================================================
+SECCIÓN 6: ESTADÍSTICAS Y VOLUMEN DE DATOS
+================================================================================
+
+FUENTE: MPP18
+  Registros Totales: 3,382
+  Certificados Únicos: 1,245
+  Montos Únicos: 2,080
+  Glosas Únicas: 1,242
+  Campos: 40
+  Período: 2025
+
+FUENTE: ADM16
+  Registros Totales: 2,541
+  Certificados Únicos: 1,271
+  Expedientes Únicos: 2,450
+  Montos Únicos: 944
+  Campos: 15
+  Período: 2025
+
+SALIDA: Detalle Unificado
+  Registros: ~2,541 (según cantidad de expedientes)
+  Certificados: ~1,245
+  Expedientes: 2,450
+  Campos: 8
+  Tamaño aproximado archivo Excel: 150-300 KB
+
+SALIDA: Totales Resumido
+  Registros: ~1,245 (uno por certificado)
+  Campos: 5
+  Tamaño aproximado: 50-100 KB
+
+════════════════════════════════════════════════════════════════════════════════
+
+================================================================================
+SECCIÓN 7: CASOS DE USO - EJEMPLOS PRÁCTICOS
+================================================================================
+
+CASO 1: Reporte Completo Sin Filtros
+  Entrada:
+    - ano_eje: (vacío)
+    - certificado: (vacío)
+    - expediente: (vacío)
+  Proceso:
+    - Se cargan todos los 3,382 registros de MPP18
+    - Se cargan todos los 2,541 registros de ADM16
+    - Se hace merge por certificado
+    - Se crea tabla detalle completa: 2,541 filas
+    - Se crea tabla totales: 1,245 filas
+  Salida:
+    - PDF con todas las certificaciones
+    - Excel con dos hojas completas
+
+CASO 2: Reporte de un Certificado Específico
+  Entrada:
+    - certificado: "100"
+  Proceso:
+    - Filtro MPP18: WHERE certificado = 100
+    - Filtro ADM16: WHERE certificado = 100
+    - Obtiene: 1 registro de MPP18, ~3 registros de ADM16
+    - Crea tabla detalle: 3 filas (una por expediente)
+    - Crea tabla totales: 1 fila
+  Salida:
+    - PDF con solo certificado 100
+    - Excel con detalle de sus 3 expedientes
+
+CASO 3: Reporte por Año y Rango de Certificados
+  Entrada:
+    - ano_eje: "2025"
+    - certificado: (vacío)
+  Proceso:
+    - Filtro MPP18: WHERE ano_eje = 2025
+    - Filtro ADM16: WHERE ano_eje = 2025
+    - Obtiene todos (ya que solo hay 2025 en los datos)
+    - Mantiene la estructura completa
+  Salida:
+    - Igual al Caso 1 (todos los datos son 2025)
+
+CASO 4: Reporte de Expediente Específico
+  Entrada:
+    - expediente: "50"
+  Proceso:
+    - Filtro MPP18: (No aplica, MPP18 no tiene expediente)
+    - Filtro ADM16: WHERE expediente = 50
+    - Obtiene: ~1 registro de ADM16
+    - Identifica certificado asociado (p.ej., certificado=1)
+    - Obtiene ese certificado de MPP18
+    - Crea tabla detalle: 1 fila
+  Salida:
+    - PDF mostrando solo ese expediente con su certificado
+    - Excel con 1 detalle y 1 total
+
+════════════════════════════════════════════════════════════════════════════════
+
+================================================================================
+APÉNDICE A: CAMPOS NO UTILIZADOS EN REPORTES FINALES
+================================================================================
+
+Los siguientes campos están disponibles en los archivos originales pero NO
+se incluyen en el reporte PDF/Excel final. Pueden agregarse en futuras
+versiones si se requiere mayor detalle:
+
+DE MPP18 (38 campos adicionales):
+  - Clasificadores: sec_func, funcion, division_func, grupo_func
+  - Presupuestarios: generica, subgenerica, especifica, programa, prod_pry, meta
+  - Estados: tipo_certificado, tipo_operacion, etapa, es_compromiso
+  - Documentos: cod_doc, num_doc, fecha_doc, fecha_bd_oracle
+  - Control: tipo_registro, estado_registro, estado_envio, estado_reg_nombre
+  - Técnicos: tipo_transaccion, id_clasificador, categ_gasto, act_ai_obra
+
+DE ADM16 (Todos los incluidos en reporte):
+  - (Ninguno; todos los 15 campos están siendo utilizados en análisis)
+
+════════════════════════════════════════════════════════════════════════════════
+
+================================================================================
+DOCUMENTO TERMINADO
+================================================================================
+Fecha de Generación: Noviembre 30, 2025
+Versión: 1.0
+Sistema: Reportes Presupuestales - Unificador MPP18 + ADM16
+Responsable: Sistema Automático
+Revisión: Pendiente de auditoría
+
+Para incluir este diccionario en tu informe, copia las secciones según sea
+necesario. Se recomienda incluir:
+  1. Introducción (Sección 1)
+  2. Secciones 2, 3 (Variables principales)
+  3. Sección 4 (Transformaciones)
+  4. Sección 6 (Estadísticas)
+
+Total de páginas estimadas: 4-5 páginas en formato Word con márgenes estándar

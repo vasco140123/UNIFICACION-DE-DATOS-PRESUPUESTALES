@@ -1,0 +1,18 @@
+@startuml
+    title Generar reporte: Secuencia
+    actor Usuario
+    participant GUI
+    participant ETL
+    participant DF as "DataFrame Unificado"
+    participant PDF as "generar_pdf()"
+
+    Usuario -> GUI : click "Generar"
+    GUI -> ETL : read_inputs(mpp,adm)
+    ETL -> ETL: coalesce_duplicate_columns()
+    ETL -> ETL: apply_filters()
+    ETL -> DF : construir_df_unificado()
+    GUI -> PDF : generar_pdf(DF, filtros)
+    PDF -> filesystem : write output (PDF)
+    GUI -> Usuario : mostrar mensaje "OK"
+    @enduml
+    

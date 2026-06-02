@@ -1,0 +1,21 @@
+digraph ETL {
+      rankdir=LR;
+      node [shape=box, style=rounded, fontname="Helvetica"];
+      MPP18 [label="MPP18.xlsx
+(Entradas)"];
+      ADM16 [label="ADM16.xlsx
+(Entradas)"];
+      GUI [label="GUI - PySide6"];
+      ETL [label="ETL (Pandas)
+read -> clean -> map -> merge"];
+      DF [label="DataFrame Unificado"];
+      PDF [label="generar_pdf() / XLSX Export"];
+
+      MPP18 -> ETL;
+      ADM16 -> ETL;
+      GUI -> ETL [label="trigger", style=dashed];
+      ETL -> DF;
+      DF -> PDF;
+      PDF -> filesystem [label="PDF/XLSX"];
+    }
+    

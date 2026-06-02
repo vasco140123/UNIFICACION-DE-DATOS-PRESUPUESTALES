@@ -1,0 +1,480 @@
+================================================================================
+FRAGMENTOS DE CÓDIGO COMENTADO - SISTEMA DE REPORTES PRESUPUESTALES
+Funciones Críticas y Componentes Principales
+Formato: Courier New, tamaño 10-11pt para informe
+================================================================================
+
+FUNCIÓN 1: coalesce_duplicate_columns()
+Descripción: Fusión inteligente de columnas duplicadas
+
+def coalesce_duplicate_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Si existen columnas duplicadas, combina sus valores 
+    (primero no nulo) y deja solo una columna.
+    """
+    # Identificar nombres de columna que aparecen más de una vez
+    dup_names = df.columns[df.columns.duplicated()].unique()
+    
+    # Iterar sobre cada nombre duplicado encontrado
+    for name in dup_names:
+        # Seleccionar todas las columnas con ese nombre
+        same = df.loc[:, df.columns == name]
+        
+        # Usar la primera columna como base
+        base = same.iloc[:, 0]
+        
+        # Combinar con columnas restantes (primer valor no nulo)
+        for i in range(1, same.shape[1]):
+            base = base.combine_first(same.iloc[:, i])
+        
+        # Eliminar las columnas duplicadas excepto la primera
+        df = df.drop(columns=same.columns[1:])
+        
+        # Reasignar la columna combinada bajo el nombre original
+        df[name] = base
+    
+    return df
+
+================================================================================
+
+FUNCIÓN 2: normalize_str()
+Descripción: Normalización universal de valores de texto
+
+def normalize_str(x) -> str:
+    """
+    Normaliza un valor a string, eliminando espacios, 
+    convirtiendo valores especiales (NaN, None, 'null') a vacío,
+    y manejando decimales que representan enteros.
+    """
+    # Convertir el valor a string y eliminar espacios
+    try:
+        s = str(x).strip()
+    except Exception:
+        return ""
+    
+    # Si el resultado está vacío, retornar
+    if not s:
+        return ""
+    
+    # Detectar valores especiales y normalizarlos a vacío
+    if s.lower() in {"nan", "none", "null"}:
+        return ""
+    
+    # Si el string contiene un punto (.), podría ser decimal
+    if "." in s:
+        try:
+            value = float(s)
+        except Exception:
+            return s
+        
+        # Si el valor es un entero (5.0), convertir a "5"
+        if value.is_integer():
+            return str(int(value))
+    
+    # Retornar el string normalizado
+    return s
+
+================================================================================
+
+FUNCIÓN 3: apply_filters()
+Descripción: Aplicación de filtros opcionales a ambos datasets
+
+def apply_filters(mpp18: pd.DataFrame, adm16: pd.DataFrame, 
+                  filtros: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Aplica filtros opcionales a los DataFrames MPP18 y ADM16.
+    Filtros soportados: ano_eje, certificado, expediente
+    """
+    # Crear copias para no modificar los DataFrames originales
+    df_m = mpp18.copy()
+    df_a = adm16.copy()
+    
+    # Normalizar columnas de filtro a string en ambos datasets
+    for col in ["ano_eje", "certificado", "expediente"]:
+        if col in df_m.columns:
+            df_m[col] = df_m[col].apply(normalize_str)
+        
+        if col in df_a.columns:
+            df_a[col] = df_a[col].apply(normalize_str)
+    
+    # Filtro por AÑO (ano_eje)
+    ano = filtros.get("ano_eje")
+    
+    if ano not in (None, ""):
+        ano_s = normalize_str(ano)
+        
+        if "ano_eje" in df_m.columns:
+            df_m = df_m[df_m["ano_eje"] == ano_s]
+        
+        if "ano_eje" in df_a.columns:
+            df_a = df_a[df_a["ano_eje"] == ano_s]
+    
+    # Filtro por CERTIFICADO
+    cert = filtros.get("certificado")
+    
+    if cert not in (None, ""):
+        cert_s = normalize_str(cert)
+        
+        if "certificado" in df_m.columns:
+            df_m = df_m[df_m["certificado"] == cert_s]
+        
+        if "certificado" in df_a.columns:
+            df_a = df_a[df_a["certificado"] == cert_s]
+    
+    # Filtro por EXPEDIENTE
+    exp = filtros.get("expediente")
+    
+    if exp not in (None, "") and "expediente" in df_a.columns:
+        exp_s = normalize_str(exp)
+        
+        if exp_s.endswith(".0"):
+            exp_s = exp_s[:-2] or exp_s
+        
+        df_a = df_a[df_a["expediente"] == exp_s]
+    
+    # Retornar ambos DataFrames filtrados
+    return df_m, df_a
+
+================================================================================
+
+FUNCIÓN 4: to_numeric_safe()
+Descripción: Conversión numérica robusta
+
+def to_numeric_safe(obj) -> pd.Series:
+    """
+    Convierte a numérico de forma segura aceptando Series o DataFrame.
+    Si es DataFrame, toma la primera columna.
+    Rellena NaN con 0 automáticamente.
+    """
+    # Si recibe un DataFrame, extraer la primera columna
+    if isinstance(obj, pd.DataFrame):
+        series = obj.iloc[:, 0]
+    else:
+        # Si ya es una Series, usarla directamente
+        series = obj
+    
+    # Conversión numérica segura
+    # errors="coerce" reemplaza valores inválidos con NaN
+    converted = pd.to_numeric(series, errors="coerce")
+    
+    # Rellenar NaN con 0
+    result = converted.fillna(0)
+    
+    # Retornar Series numérica limpia
+    return result
+
+================================================================================
+
+FUNCIÓN 5: construir_df_unificado() - FUNCIÓN CRÍTICA - CORE ETL
+Descripción: Construcción de la tabla unificada con lógica de merge
+
+def construir_df_unificado(mpp18: pd.DataFrame, adm16: pd.DataFrame, 
+                           filtros: dict) -> pd.DataFrame:
+    """
+    Construye el DataFrame unificado (detalle) con lógica de merge y 
+    agregación. Realiza:
+    1. Aplicar filtros
+    2. Normalizar y convertir tipos
+    3. Mapear datos por certificado
+    4. Iterar por expediente con saldo acumulativo
+    """
+    # FASE 1: PREPARACIÓN - Aplicar filtros y normalizar
+    
+    # Aplicar filtros opcionales a ambos datasets
+    df_m, df_a = apply_filters(mpp18, adm16, filtros)
+    
+    # Determinar columna de glosa
+    glosa_col = 'detalle_gasto' if 'detalle_gasto' in df_m.columns else (
+        'glosa' if 'glosa' in df_m.columns else None
+    )
+    
+    # Columna de fuente de financiamiento (si existe)
+    fuente_col = 'fuente_financ' if 'fuente_financ' in df_m.columns else None
+    
+    # Conversión numérica de campos monetarios
+    if 'monto_certificado' in df_m.columns:
+        df_m['monto_certificado'] = to_numeric_safe(df_m['monto_certificado'])
+    
+    if 'monto_mpp18' in df_m.columns:
+        df_m['monto_mpp18'] = to_numeric_safe(df_m['monto_mpp18'])
+    
+    # Repetir para ADM16
+    if 'compromiso' in df_a.columns:
+        df_a['compromiso'] = to_numeric_safe(df_a['compromiso'])
+    
+    if 'devengado' in df_a.columns:
+        df_a['devengado'] = to_numeric_safe(df_a['devengado'])
+    
+    if 'girado' in df_a.columns:
+        df_a['girado'] = to_numeric_safe(df_a['girado'])
+    
+    # Normalizar campos clave de vinculación
+    for df in (df_m, df_a):
+        if 'certificado' in df.columns:
+            df['certificado'] = df['certificado'].apply(normalize_str)
+        
+        if 'expediente' in df.columns:
+            df['expediente'] = df['expediente'].apply(normalize_str)
+    
+    
+    # FASE 2: AGRUPACIÓN - Mapear información por certificado
+    
+    # Diccionario para almacenar información agregada por certificado
+    cert_info: dict[str, dict] = {}
+    
+    # Agrupar MPP18 por certificado
+    if 'certificado' in df_m.columns:
+        for cert_val, g in df_m.groupby('certificado'):
+            
+            # Calcular monto total certificado
+            if 'monto_certificado' in g.columns:
+                if 'ind_anulacion' in g.columns:
+                    # Crear máscara: True donde ind_anulacion == 'S'
+                    mask_anul = g['ind_anulacion'].astype(str).str.upper().eq('S')
+                    # Sumar montos NO anulados
+                    total_cert = float(g.loc[~mask_anul, 'monto_certificado'].sum())
+                else:
+                    total_cert = float(g['monto_certificado'].sum())
+            else:
+                total_cert = 0.0
+            
+            # Obtener la glosa (primera no vacía)
+            glosa_val = ''
+            if glosa_col and glosa_col in g.columns:
+                vals = [normalize_str(v) for v in g[glosa_col].tolist()]
+                glosa_val = next((v for v in vals if v), '')
+            
+            # Obtener fuentes de financiamiento (todas únicas)
+            fuente_val = ''
+            if fuente_col and fuente_col in g.columns:
+                vals_fte = [normalize_str(v) for v in g[fuente_col].unique().tolist() if v]
+                fuente_val = ", ".join(sorted(vals_fte))
+            
+            # Almacenar en diccionario indexado por certificado
+            cert_info[normalize_str(cert_val)] = {
+                'certificacion': total_cert,
+                'glosa': glosa_val,
+                'fuente_financ': fuente_val,
+                'monto': total_cert,
+            }
+    
+    
+    # FASE 3: MAPEO DE EXPEDIENTES - Agrupar filas de ADM16
+    
+    # Diccionario: certificado → lista de expedientes
+    adm_rows_by_cert: dict[str, list[dict[str, object]]] = {}
+    
+    if 'certificado' in df_a.columns:
+        df_a_iter = df_a.reset_index(drop=True)
+        
+        for idx, row in df_a_iter.iterrows():
+            cert_key = normalize_str(row.get('certificado'))
+            
+            # Si no hay certificado, saltar
+            if not cert_key:
+                continue
+            
+            # Crear diccionario con datos relevantes de este expediente
+            rec: dict[str, object] = {
+                '_idx': idx,
+                'expediente': normalize_str(row.get('expediente')),
+                'compromiso': row.get('compromiso', 0.0),
+                'devengado': row.get('devengado', 0.0),
+                'girado': row.get('girado', 0.0),
+            }
+            
+            # Agrupar por certificado (permite múltiples expedientes)
+            adm_rows_by_cert.setdefault(cert_key, []).append(rec)
+    
+    
+    # FASE 4: CONSTRUCCIÓN - Iterar y crear registros finales
+    
+    def as_float(value: object) -> float:
+        """Conversión segura a float, retorna 0.0 si falla"""
+        if value is None:
+            return 0.0
+        try:
+            if pd.isna(value):
+                return 0.0
+        except TypeError:
+            pass
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return 0.0
+    
+    # Lista de registros finales (una fila por expediente)
+    records: list[dict[str, object]] = []
+    
+    # Obtener lista única de certificados
+    cert_sources = set(cert_info.keys()) | set(adm_rows_by_cert.keys())
+    
+    # Ordenar certificados numéricamente
+    all_certs = sorted([c for c in cert_sources if c], key=sort_key_numeric)
+    
+    # Iterar sobre cada certificado
+    for cert in all_certs:
+        # Obtener información del certificado desde MPP18
+        info = cert_info.get(cert, {'certificacion': 0.0, 'glosa': '', 'monto': 0.0})
+        cert_total = float(info.get('certificacion') or 0.0)
+        glosa_val = normalize_str(info.get('glosa'))
+        fuente_val = normalize_str(info.get('fuente_financ'))
+        
+        # Obtener expedientes para este certificado desde ADM16
+        rows = adm_rows_by_cert.get(cert, [])
+        
+        # Si no hay expedientes, crear un registro de una sola fila
+        if not rows:
+            records.append({
+                'certificado': normalize_str(cert),
+                'fuente_financ': fuente_val,
+                'expediente': '',
+                'glosa': glosa_val,
+                'monto_certificado': cert_total,
+                'compromiso': 0.0,
+                'devengado': 0.0,
+                'girado': 0.0,
+                'saldo': cert_total,
+            })
+            continue
+        
+        
+        # CÁLCULO DE SALDO ACUMULATIVO (LÓGICA CRÍTICA)
+        
+        running_dev = 0.0  # Suma acumulativa de devengados
+        first = True       # Flag para llenar datos de certificado solo en 1ª fila
+        
+        # Iterar sobre cada expediente del certificado
+        for rec in rows:
+            # Normalizar expediente
+            exp_display = normalize_str(rec.get('expediente'))
+            
+            # Limpiar ".0" de expedientes
+            if exp_display.endswith('.0'):
+                exp_display = exp_display[:-2] or exp_display
+            
+            # Obtener montos del expediente
+            comp = as_float(rec.get('compromiso'))
+            dev = as_float(rec.get('devengado'))
+            gir = as_float(rec.get('girado'))
+            
+            # CÁLCULO PRINCIPAL: saldo corriente
+            # Sumar el devengado de este expediente al acumulativo
+            running_dev += dev
+            
+            # Saldo = Monto certificado total - Devengado acumulado
+            # Esto muestra cómo evoluciona el saldo con cada expediente
+            saldo = cert_total - running_dev
+            
+            # Redondeo: si el saldo es muy pequeño (<0.005), ajustar a 0
+            if abs(saldo) < 0.005:
+                saldo = 0.0
+            
+            # Llenar datos de certificado solo en la primera fila
+            cert_display = normalize_str(cert) if first else ''
+            glosa_display = glosa_val if first else ''
+            cert_total_display = cert_total if first else ''
+            fuente_display = fuente_val if first else ''
+            
+            # Crear registro final para este expediente
+            records.append({
+                'certificado': cert_display,
+                'fuente_financ': fuente_display,
+                'expediente': exp_display,
+                'glosa': glosa_display,
+                'monto_certificado': cert_total_display,
+                'compromiso': comp,
+                'devengado': dev,
+                'girado': gir,
+                'saldo': saldo,
+            })
+            
+            # En próximas iteraciones, no repetir datos de certificado
+            first = False
+    
+    
+    # FASE 5: CONSTRUCCIÓN DEL DATAFRAME FINAL
+    
+    # Crear DataFrame a partir de la lista de diccionarios
+    df_unificado = pd.DataFrame.from_records(records, columns=[
+        'certificado', 'fuente_financ', 'expediente', 'glosa', 
+        'monto_certificado', 'compromiso', 'devengado', 'girado', 'saldo'
+    ])
+    
+    return df_unificado
+
+================================================================================
+
+FUNCIÓN 6: generar_pdf() - SALIDA Y RENDERIZADO (fragmento crítico)
+Descripción: Generación de reporte PDF profesional con ReportLab
+
+    # DEFINIR ESTILOS DE LA TABLA
+    tbl_style_cmds = [
+        # Encabezado: fondo azul claro, texto azul oscuro
+        ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#E8F1FA')),
+        ('TEXTCOLOR', (0,0), (-1,0), colors.HexColor('#0A3D62')),
+        
+        # Borde gris en todas las celdas
+        ('GRID', (0,0), (-1,-1), 0.25, colors.grey),
+        
+        # Encabezado en negrita
+        ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
+        
+        # Alineación vertical superior
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        
+        # Relleno interno
+        ('LEFTPADDING', (0,0), (-1,-1), 2),
+        ('RIGHTPADDING', (0,0), (-1,-1), 2),
+        
+        # Alinear glosa a izquierda (col 3)
+        ('ALIGN', (0,0), (3,-1), 'LEFT'),
+        
+        # Alinear montos a derecha (col 4-8)
+        ('ALIGN', (4,1), (8,-1), 'RIGHT'),
+        
+        # Centrar encabezado
+        ('ALIGN', (0,0), (-1,0), 'CENTER'),
+    ]
+    
+    tabla.setStyle(TableStyle(tbl_style_cmds))
+
+================================================================================
+
+RESUMEN TÉCNICO
+
+Funciones clave por complejidad:
+
+Función                        Líneas  Complejidad  Propósito
+coalesce_duplicate_columns()    20     O(n)        Limpieza de columnas duplicadas
+normalize_str()                 30     O(1)        Normalización universal de texto
+apply_filters()                 35     O(n)        Filtrado de datos
+to_numeric_safe()               15     O(n)        Conversión segura a numéricos
+construir_df_unificado()       180     O(n log n)  CORE ETL - Lógica principal
+generar_pdf()                  150     O(n)        Renderizado de reporte
+
+
+Aspectos más críticos del sistema:
+
+1. Cálculo acumulativo de saldo en construir_df_unificado()
+   - Línea: running_dev += dev; saldo = cert_total - running_dev
+   - Complejidad: O(n) pero lógica crítica del negocio
+
+2. Manejo de columnas duplicadas en coalesce_duplicate_columns()
+   - Resuelve ambigüedad cuando Excel genera múltiples "monto"
+   - Necesario para que df["col"] retorne Series, no DataFrame
+
+3. Normalización universal de datos en normalize_str()
+   - Aplica a TODAS las comparaciones y filtrados
+   - Garantiza consistency en joins y búsquedas
+
+4. Filtrado simultáneo de ambos datasets en apply_filters()
+   - Mantiene integridad referencial entre MPP18 y ADM16
+   - Crítico para correctitud de resultados finales
+
+================================================================================
+Documento técnico completado
+Formato profesional apto para informe
+Impresión recomendada: Courier New, 10-11pt
+Extensión: 4-6 páginas (según márgenes de impresión)
+================================================================================

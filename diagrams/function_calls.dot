@@ -1,0 +1,14 @@
+digraph FunctionCalls {
+  rankdir=LR;
+  node [shape=box, style=rounded, fontname="Helvetica"];
+
+  GUI [label="GUI.on_generate()\nGUI.on_export()\nGUI.preview"];
+  ETL [label="ETL.read_inputs()\nETL.coalesce_duplicate_columns()\nETL.apply_filters()\nETL.construir_df_unificado()"];
+  HELP [label="normalize_str()\nsort_key_numeric()\nto_numeric_safe()\ncoalesce_duplicate_columns()\nformat_money()"];
+  PDF [label="generar_pdf()\ncalculo_saldos()\nagrupar_por_fuente()\nformat_money()"];
+
+  GUI -> ETL;
+  ETL -> HELP;
+  ETL -> PDF [label="provides DataFrame unificado"];
+  PDF -> HELP;
+}

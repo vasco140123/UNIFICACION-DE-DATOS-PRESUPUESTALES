@@ -1,0 +1,265 @@
+================================================================================
+FRAGMENTOS DE CÓDIGO CRÍTICO - SISTEMA DE REPORTES PRESUPUESTALES
+Versión Resumida para Informe Ejecutivo
+================================================================================
+
+================================================================================
+1. NORMALIZACIÓN DE DATOS - normalize_str()
+================================================================================
+
+def normalize_str(x) -> str:
+    """Estandariza texto: elimina espacios, convierte NaN a '', 
+    convierte 5.0 a 5"""
+    try:
+        s = str(x).strip()
+    except Exception:
+        return ""
+    
+    if not s or s.lower() in {"nan", "none", "null"}:
+        return ""
+    
+    # Convierte decimales innecesarios: 5.0 -> 5
+    if "." in s:
+        try:
+            value = float(s)
+            if value.is_integer():
+                return str(int(value))
+        except Exception:
+            pass
+    
+    return s
+
+PROPÓSITO: Garantiza que todos los datos de texto sean uniformes (sin espacios 
+extra, sin "NaN" como string, sin decimales innecesarios). Crítico para que los 
+filtros y búsquedas funcionen correctamente.
+
+================================================================================
+2. CONVERSIÓN NUMÉRICA SEGURA - to_numeric_safe()
+================================================================================
+
+def to_numeric_safe(obj) -> pd.Series:
+    """Convierte a números de forma segura, rellena NaN con 0"""
+    if isinstance(obj, pd.DataFrame):
+        series = obj.iloc[:, 0]
+    else:
+        series = obj
+    
+    # errors="coerce" convierte inválidos a NaN, luego fillna(0)
+    return pd.to_numeric(series, errors="coerce").fillna(0)
+
+PROPÓSITO: Evita errores al convertir montos (puede haber "abc" o vacíos). 
+Convierte inválidos a NaN y luego a 0 para que cálculos de suma funcionen.
+
+EJEMPLO: ["100", "50.5", "abc", None] → [100.0, 50.5, 0.0, 0.0]
+
+================================================================================
+3. FILTRADO DE DATOS - apply_filters()
+================================================================================
+
+def apply_filters(mpp18: pd.DataFrame, adm16: pd.DataFrame, 
+                  filtros: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Filtra ambos datasets por año, certificado, expediente"""
+    
+    df_m, df_a = mpp18.copy(), adm16.copy()
+    
+    # Normalizar columnas de filtro en ambos datasets
+    for col in ["ano_eje", "certificado", "expediente"]:
+        if col in df_m.columns:
+            df_m[col] = df_m[col].apply(normalize_str)
+        if col in df_a.columns:
+            df_a[col] = df_a[col].apply(normalize_str)
+    
+    # Aplicar cada filtro si existe
+    for filter_name, filter_value in filtros.items():
+        if filter_value not in (None, ""):
+            value_norm = normalize_str(filter_value)
+            
+            if filter_name == "expediente" and "expediente" in df_a.columns:
+                # Limpiar ".0" de expedientes
+                if value_norm.endswith(".0"):
+                    value_norm = value_norm[:-2]
+                df_a = df_a[df_a["expediente"] == value_norm]
+            
+            elif filter_name in df_m.columns:
+                df_m = df_m[df_m[filter_name] == value_norm]
+            
+            if filter_name in df_a.columns:
+                df_a = df_a[df_a[filter_name] == value_norm]
+    
+    return df_m, df_a
+
+PROPÓSITO: Aplica filtros de usuario (año, certificado, expediente) a ambos 
+datasets manteniendo sincronización. Usa normalize_str() para garantizar 
+comparaciones consistentes.
+
+================================================================================
+4. CONSTRUCCIÓN DEL DATAFRAME UNIFICADO - construir_df_unificado() 
+================================================================================
+[FRAGMENTO CRÍTICO - CÁLCULO DE SALDO]
+
+    # Iterar sobre cada certificado
+    for cert in all_certs:
+        cert_total = float(cert_info.get(cert, {}).get('certificacion', 0.0))
+        rows = adm_rows_by_cert.get(cert, [])
+        
+        # LÓGICA CRÍTICA: Saldo acumulativo
+        running_dev = 0.0  # Suma acumulativa de devengado
+        first = True       # Bandera para llenar encabezado solo una vez
+        
+        for rec in rows:
+            dev = as_float(rec.get('devengado'))
+            
+            # Acumular el devengado
+            running_dev += dev
+            
+            # Saldo = Monto Total - Devengado Acumulado
+            # Muestra cómo evoluciona el saldo con cada expediente
+            saldo = cert_total - running_dev
+            
+            # Redondear si es muy pequeño
+            if abs(saldo) < 0.005:
+                saldo = 0.0
+            
+            # Llenar datos de certificado solo en primera fila
+            cert_display = cert if first else ''
+            
+            records.append({
+                'certificado': cert_display,
+                'expediente': normalize_str(rec.get('expediente')),
+                'monto_certificado': cert_total if first else '',
+                'devengado': dev,
+                'saldo': saldo,
+            })
+            
+            first = False
+    
+    return pd.DataFrame.from_records(records)
+
+PROPÓSITO: Construye la tabla final unificando MPP18 (certificación) y ADM16 
+(devengado/expedientes). La lógica clave es:
+  - Por cada certificado, sumar devengados acumulativamente
+  - Saldo = Total certificado - Devengado acumulado hasta cada expediente
+  - Mostrar certificado y monto solo en primera fila de cada grupo
+
+COMPLEJIDAD: O(n) donde n = número total de expedientes
+
+================================================================================
+5. GENERACIÓN DE PDF - generar_pdf()
+================================================================================
+[FRAGMENTO CRÍTICO - ESTILOS Y TABLA]
+
+    # Crear tabla con estilos profesionales
+    table_data = [headers] + data_rows
+    
+    table = Table(table_data, repeatRows=1, colWidths=[...])
+    # repeatRows=1 = repetir encabezado en cada página
+    
+    # Aplicar estilos
+    styles = [
+        ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#E8F1FA')),  # Encab azul
+        ('TEXTCOLOR', (0,0), (-1,0), colors.HexColor('#0A3D62')),   # Texto azul
+        ('GRID', (0,0), (-1,-1), 0.25, colors.grey),                # Bordes
+        ('ALIGN', (4,1), (8,-1), 'RIGHT'),                          # Montos derecha
+        ('ALIGN', (0,0), (-1,0), 'CENTER'),                         # Encab centro
+        ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),              # Encab negrita
+    ]
+    
+    table.setStyle(TableStyle(styles))
+    
+    # Construir documento PDF
+    doc = SimpleDocTemplate(output_path, pagesize=landscape(A4), ...)
+    doc.build([header, table, footer])
+
+PROPÓSITO: Genera PDF profesional con:
+  - Encabezado corporativo azul
+  - Tabla con bordes y alineación apropiada
+  - Montos alineados a derecha para lectura numérica
+  - Encabezado repetido en cada página (repeatRows=1)
+
+================================================================================
+6. FUSIÓN DE COLUMNAS DUPLICADAS - coalesce_duplicate_columns()
+================================================================================
+
+def coalesce_duplicate_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Si Excel genera columnas duplicadas (ej: dos 'monto'), 
+    fusiónalas tomando primer valor no nulo"""
+    
+    dup_names = df.columns[df.columns.duplicated()].unique()
+    
+    for name in dup_names:
+        same = df.loc[:, df.columns == name]
+        base = same.iloc[:, 0]
+        
+        # Combinar con valores no nulos de otras columnas
+        for i in range(1, same.shape[1]):
+            base = base.combine_first(same.iloc[:, i])
+        
+        df = df.drop(columns=same.columns[1:])
+        df[name] = base
+    
+    return df
+
+PROPÓSITO: Resuelve problema donde Excel genera múltiples columnas con el mismo 
+nombre (errores en generación de archivos). Consolida en una sola.
+
+================================================================================
+RESUMEN TÉCNICO - FLUJO DEL SISTEMA
+================================================================================
+
+ENTRADA: 2 archivos Excel (MPP18.xlsx, ADM16.xlsx)
+    ↓
+[1] Leer y normalizar (normalize_str, to_numeric_safe)
+    ↓
+[2] Aplicar filtros (apply_filters) - año, certificado, expediente
+    ↓
+[3] Construir tabla unificada (construir_df_unificado)
+    - Mapear certificados desde MPP18
+    - Asignar expedientes desde ADM16
+    - Calcular saldo acumulativo (LÓGICA CRÍTICA)
+    ↓
+[4] Generar salida
+    ├─ PDF con ReportLab (generar_pdf)
+    └─ Excel con pandas (ExcelWriter)
+
+================================================================================
+FUNCIONES POR CRITICIDAD
+================================================================================
+
+CRÍTICA (ALTA):
+  ✓ construir_df_unificado() - Core ETL, cálculo de saldo acumulativo
+  ✓ normalize_str() - Afecta todas las comparaciones y filtros
+
+IMPORTANTE:
+  ✓ apply_filters() - Mantiene sincronización entre datasets
+  ✓ to_numeric_safe() - Previene errores en cálculos
+
+SOPORTE:
+  ✓ coalesce_duplicate_columns() - Limpia datos malformados
+  ✓ generar_pdf() - Renderiza salida
+
+================================================================================
+CASOS DE USO - EJEMPLOS PRÁCTICOS
+================================================================================
+
+CASO 1: Generar reporte de 2025, certificado 100
+  filtros = {'ano_eje': '2025', 'certificado': '100', 'expediente': ''}
+  mpp18_f, adm16_f = apply_filters(mpp18, adm16, filtros)
+  df_final = construir_df_unificado(mpp18_f, adm16_f, filtros)
+  generar_pdf(mpp18_f, adm16_f, filtros, "reporte_cert100.pdf")
+
+CASO 2: Expediente específico
+  filtros = {'expediente': '50'}
+  → Filtra solo expediente 50, recalcula saldo acumulativo
+  → PDF muestra solo registros del expediente 50
+
+CASO 3: Datos con errores (NaN, "50.0", espacios)
+  normalize_str("  NaN  ") → ""
+  normalize_str("50.0") → "50"
+  to_numeric_safe(["100", "abc"]) → [100.0, 0.0]
+  → Sistema maneja automáticamente
+
+================================================================================
+DOCUMENTO COMPLETADO
+Extensión: 2-3 páginas en impresión estándar (Courier 10pt)
+Listo para agregar a informe ejecutivo
+================================================================================

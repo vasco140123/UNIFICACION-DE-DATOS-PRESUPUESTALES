@@ -1,0 +1,16 @@
+@startuml
+title ETL - Funciones detalladas
+package "Módulo ETL" {
+  [read_inputs(mpp_path, adm_path)] as read_inputs
+  [coalesce_duplicate_columns(df)] as coalesce_dup
+  [apply_filters(mpp, adm, filtros)] as apply_filters
+  [construir_df_unificado(mpp, adm)] as construir_unificado
+  [normalize_str(value)] as normalize_str
+  [to_numeric_safe(obj)] as to_numeric
+}
+read_inputs -down-> coalesce_dup
+read_inputs -down-> normalize_str
+apply_filters -down-> normalize_str
+construir_unificado -down-> apply_filters
+construir_unificado -down-> to_numeric
+@enduml
